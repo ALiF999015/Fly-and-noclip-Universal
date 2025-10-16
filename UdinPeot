@@ -1,0 +1,545 @@
+-- Universal Fly & Noclip GUI with Button Controls for Mobile
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+local camera = workspace.CurrentCamera
+
+-- Variables
+local flyEnabled = false
+local noclipEnabled = false
+local flying = false
+local noclipping = false
+local bodyVelocity
+local bodyGyro
+local flySpeed = 50
+local noclipSpeed = 50
+local moveDirection = Vector3.new(0, 0, 0)
+local keysPressed = {
+	forward = false,
+	back = false,
+	left = false,
+	right = false,
+	up = false,
+	down = false
+}
+
+-- Create ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "FlyNoclipGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- Main Frame
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 320, 0, 600)
+mainFrame.Position = UDim2.new(0, 10, 0.5, -300)
+mainFrame.BackgroundColor3 = Color3.fromRGB(15, 23, 42)
+mainFrame.BackgroundTransparency = 0.15
+mainFrame.BorderSizePixel = 0
+mainFrame.Parent = screenGui
+
+local corner = Instance.new("UICorner")
+corner.CornerRadius = UDim.new(0, 15)
+corner.Parent = mainFrame
+
+local stroke = Instance.new("UIStroke")
+stroke.Color = Color3.fromRGB(0, 200, 255)
+stroke.Thickness = 2
+stroke.Parent = mainFrame
+
+-- DRAG FUNCTIONALITY
+local dragging = false
+local dragStart
+local dragInput
+
+mainFrame.InputBegan:Connect(function(input, gameProcessed)
+	if gameProcessed then return end
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = true
+		dragStart = input.Position
+		dragInput = input
+	end
+end)
+
+mainFrame.InputChanged:Connect(function(input, gameProcessed)
+	if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+		local delta = input.Position - dragStart
+		mainFrame.Position = mainFrame.Position + UDim2.new(0, delta.X, 0, delta.Y)
+		dragStart = input.Position
+	end
+end)
+
+mainFrame.InputEnded:Connect(function(input, gameProcessed)
+	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+		dragging = false
+	end
+end)
+
+-- Title
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Name = "Title"
+titleLabel.Size = UDim2.new(1, 0, 0, 50)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "⚡ FLY & NOCLIP"
+titleLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+titleLabel.TextSize = 20
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.Parent = mainFrame
+
+local creatorLabel = Instance.new("TextLabel")
+creatorLabel.Name = "Creator"
+creatorLabel.Size = UDim2.new(1, 0, 0, 25)
+creatorLabel.Position = UDim2.new(0, 0, 0, 48)
+creatorLabel.BackgroundTransparency = 1
+creatorLabel.Text = "Created by UdinPeot (Rey_Script)"
+creatorLabel.TextColor3 = Color3.fromRGB(168, 85, 247)
+creatorLabel.TextSize = 10
+creatorLabel.Font = Enum.Font.GothamBold
+creatorLabel.Parent = mainFrame
+
+-- FLY SECTION
+local flyFrame = Instance.new("Frame")
+flyFrame.Name = "FlyFrame"
+flyFrame.Size = UDim2.new(0.9, 0, 0, 90)
+flyFrame.Position = UDim2.new(0.05, 0, 0, 80)
+flyFrame.BackgroundColor3 = Color3.fromRGB(6, 182, 212)
+flyFrame.BackgroundTransparency = 0.8
+flyFrame.BorderSizePixel = 0
+flyFrame.Parent = mainFrame
+
+local flyCorner = Instance.new("UICorner")
+flyCorner.CornerRadius = UDim.new(0, 10)
+flyCorner.Parent = flyFrame
+
+local flyStroke = Instance.new("UIStroke")
+flyStroke.Color = Color3.fromRGB(0, 180, 200)
+flyStroke.Thickness = 1.5
+flyStroke.Parent = flyFrame
+
+local flyLabel = Instance.new("TextLabel")
+flyLabel.Name = "FlyLabel"
+flyLabel.Size = UDim2.new(0.6, 0, 0, 25)
+flyLabel.Position = UDim2.new(0.1, 0, 0, 8)
+flyLabel.BackgroundTransparency = 1
+flyLabel.Text = "🌪️ FLY MODE"
+flyLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+flyLabel.TextSize = 13
+flyLabel.Font = Enum.Font.GothamBold
+flyLabel.TextXAlignment = Enum.TextXAlignment.Left
+flyLabel.Parent = flyFrame
+
+local flyToggle = Instance.new("TextButton")
+flyToggle.Name = "FlyToggle"
+flyToggle.Size = UDim2.new(0, 45, 0, 30)
+flyToggle.Position = UDim2.new(0.75, 0, 0, 10)
+flyToggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+flyToggle.TextColor3 = Color3.fromRGB(200, 200, 200)
+flyToggle.Text = "OFF"
+flyToggle.Font = Enum.Font.GothamBold
+flyToggle.TextSize = 11
+flyToggle.BorderSizePixel = 0
+flyToggle.Parent = flyFrame
+
+local flyToggleCorner = Instance.new("UICorner")
+flyToggleCorner.CornerRadius = UDim.new(0, 6)
+flyToggleCorner.Parent = flyToggle
+
+local flySpeedLabel = Instance.new("TextLabel")
+flySpeedLabel.Name = "SpeedLabel"
+flySpeedLabel.Size = UDim2.new(0.8, 0, 0, 15)
+flySpeedLabel.Position = UDim2.new(0.1, 0, 0, 38)
+flySpeedLabel.BackgroundTransparency = 1
+flySpeedLabel.Text = "Speed: " .. flySpeed
+flySpeedLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+flySpeedLabel.TextSize = 10
+flySpeedLabel.Font = Enum.Font.Gotham
+flySpeedLabel.Parent = flyFrame
+
+-- NOCLIP SECTION
+local noclipFrame = Instance.new("Frame")
+noclipFrame.Name = "NoclipFrame"
+noclipFrame.Size = UDim2.new(0.9, 0, 0, 90)
+noclipFrame.Position = UDim2.new(0.05, 0, 0, 185)
+noclipFrame.BackgroundColor3 = Color3.fromRGB(168, 85, 247)
+noclipFrame.BackgroundTransparency = 0.8
+noclipFrame.BorderSizePixel = 0
+noclipFrame.Parent = mainFrame
+
+local noclipCorner = Instance.new("UICorner")
+noclipCorner.CornerRadius = UDim.new(0, 10)
+noclipCorner.Parent = noclipFrame
+
+local noclipStroke = Instance.new("UIStroke")
+noclipStroke.Color = Color3.fromRGB(140, 60, 220)
+noclipStroke.Thickness = 1.5
+noclipStroke.Parent = noclipFrame
+
+local noclipLabel = Instance.new("TextLabel")
+noclipLabel.Name = "NoclipLabel"
+noclipLabel.Size = UDim2.new(0.6, 0, 0, 25)
+noclipLabel.Position = UDim2.new(0.1, 0, 0, 8)
+noclipLabel.BackgroundTransparency = 1
+noclipLabel.Text = "👻 NOCLIP MODE"
+noclipLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+noclipLabel.TextSize = 13
+noclipLabel.Font = Enum.Font.GothamBold
+noclipLabel.TextXAlignment = Enum.TextXAlignment.Left
+noclipLabel.Parent = noclipFrame
+
+local noclipToggle = Instance.new("TextButton")
+noclipToggle.Name = "NoclipToggle"
+noclipToggle.Size = UDim2.new(0, 45, 0, 30)
+noclipToggle.Position = UDim2.new(0.75, 0, 0, 10)
+noclipToggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+noclipToggle.TextColor3 = Color3.fromRGB(200, 200, 200)
+noclipToggle.Text = "OFF"
+noclipToggle.Font = Enum.Font.GothamBold
+noclipToggle.TextSize = 11
+noclipToggle.BorderSizePixel = 0
+noclipToggle.Parent = noclipFrame
+
+local noclipToggleCorner = Instance.new("UICorner")
+noclipToggleCorner.CornerRadius = UDim.new(0, 6)
+noclipToggleCorner.Parent = noclipToggle
+
+local noclipSpeedLabel = Instance.new("TextLabel")
+noclipSpeedLabel.Name = "SpeedLabel"
+noclipSpeedLabel.Size = UDim2.new(0.8, 0, 0, 15)
+noclipSpeedLabel.Position = UDim2.new(0.1, 0, 0, 38)
+noclipSpeedLabel.BackgroundTransparency = 1
+noclipSpeedLabel.Text = "Speed: " .. noclipSpeed
+noclipSpeedLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+noclipSpeedLabel.TextSize = 10
+noclipSpeedLabel.Font = Enum.Font.Gotham
+noclipSpeedLabel.Parent = noclipFrame
+
+-- BUTTON CONTROLS SECTION
+local controlsLabel = Instance.new("TextLabel")
+controlsLabel.Name = "ControlsLabel"
+controlsLabel.Size = UDim2.new(1, 0, 0, 20)
+controlsLabel.Position = UDim2.new(0, 0, 0, 290)
+controlsLabel.BackgroundTransparency = 1
+controlsLabel.Text = "🎮 MOVEMENT CONTROLS"
+controlsLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
+controlsLabel.TextSize = 11
+controlsLabel.Font = Enum.Font.GothamBold
+controlsLabel.Parent = mainFrame
+
+-- Control Frame
+local controlFrame = Instance.new("Frame")
+controlFrame.Name = "ControlFrame"
+controlFrame.Size = UDim2.new(0.9, 0, 0, 150)
+controlFrame.Position = UDim2.new(0.05, 0, 0, 315)
+controlFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+controlFrame.BackgroundTransparency = 0.4
+controlFrame.BorderSizePixel = 0
+controlFrame.Parent = mainFrame
+
+local controlCorner = Instance.new("UICorner")
+controlCorner.CornerRadius = UDim.new(0, 10)
+controlCorner.Parent = controlFrame
+
+-- Create Direction Buttons
+local buttons = {}
+
+local function createButton(name, pos, text, color)
+	local btn = Instance.new("TextButton")
+	btn.Name = name
+	btn.Size = UDim2.new(0, 45, 0, 45)
+	btn.Position = pos
+	btn.BackgroundColor3 = color
+	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btn.Text = text
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 16
+	btn.BorderSizePixel = 0
+	btn.Parent = controlFrame
+	
+	local btnCorner = Instance.new("UICorner")
+	btnCorner.CornerRadius = UDim.new(0, 6)
+	btnCorner.Parent = btn
+	
+	return btn
+end
+
+-- Forward Button (W)
+local forwardBtn = createButton("ForwardBtn", UDim2.new(0.3, 0, 0, 5), "▲", Color3.fromRGB(0, 180, 200))
+buttons.forward = forwardBtn
+
+-- Left Button (A)
+local leftBtn = createButton("LeftBtn", UDim2.new(0.1, 0, 0, 55), "◀", Color3.fromRGB(0, 180, 200))
+buttons.left = leftBtn
+
+-- Right Button (D)
+local rightBtn = createButton("RightBtn", UDim2.new(0.5, 0, 0, 55), "▶", Color3.fromRGB(0, 180, 200))
+buttons.right = rightBtn
+
+-- Backward Button (S)
+local backBtn = createButton("BackBtn", UDim2.new(0.3, 0, 0, 105), "▼", Color3.fromRGB(0, 180, 200))
+buttons.back = backBtn
+
+-- Up Button (Space)
+local upBtn = createButton("UpBtn", UDim2.new(0.1, 0, 0, 105), "⬆", Color3.fromRGB(100, 150, 255))
+buttons.up = upBtn
+
+-- Down Button (Ctrl)
+local downBtn = createButton("DownBtn", UDim2.new(0.5, 0, 0, 105), "⬇", Color3.fromRGB(255, 100, 150))
+buttons.down = downBtn
+
+-- STATUS SECTION
+local statusLabel = Instance.new("TextLabel")
+statusLabel.Name = "StatusLabel"
+statusLabel.Size = UDim2.new(0.9, 0, 0, 25)
+statusLabel.Position = UDim2.new(0.05, 0, 0, 475)
+statusLabel.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+statusLabel.BackgroundTransparency = 0.3
+statusLabel.BorderSizePixel = 0
+statusLabel.Text = "🔴 STATUS: OFFLINE"
+statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+statusLabel.TextSize = 11
+statusLabel.Font = Enum.Font.GothamBold
+statusLabel.Parent = mainFrame
+
+local statusCorner = Instance.new("UICorner")
+statusCorner.CornerRadius = UDim.new(0, 6)
+statusCorner.Parent = statusLabel
+
+-- CLOSE BUTTON
+local closeBtn = Instance.new("TextButton")
+closeBtn.Name = "CloseBtn"
+closeBtn.Size = UDim2.new(0.9, 0, 0, 35)
+closeBtn.Position = UDim2.new(0.05, 0, 0, 555)
+closeBtn.BackgroundColor3 = Color3.fromRGB(200, 50, 50)
+closeBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+closeBtn.Text = "❌ CLOSE"
+closeBtn.Font = Enum.Font.GothamBold
+closeBtn.TextSize = 12
+closeBtn.BorderSizePixel = 0
+closeBtn.Parent = mainFrame
+
+local closeCorner = Instance.new("UICorner")
+closeCorner.CornerRadius = UDim.new(0, 6)
+closeCorner.Parent = closeBtn
+
+-- FUNCTIONS
+local function updateStatus()
+	if flyEnabled or noclipEnabled then
+		statusLabel.Text = "🟢 STATUS: ONLINE"
+		statusLabel.TextColor3 = Color3.fromRGB(0, 255, 100)
+	else
+		statusLabel.Text = "🔴 STATUS: OFFLINE"
+		statusLabel.TextColor3 = Color3.fromRGB(255, 100, 100)
+	end
+end
+
+local function startFlying()
+	flying = true
+	local character = player.Character
+	if not character then return end
+	
+	local humanoidRootPart = character:FindFirstChild("HumanoidRootPart")
+	local humanoid = character:FindFirstChild("Humanoid")
+	if not humanoidRootPart or not humanoid then return end
+	
+	-- Set humanoid state
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Running, false)
+	humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, false)
+	
+	bodyVelocity = Instance.new("BodyVelocity")
+	bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+	bodyVelocity.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+	bodyVelocity.Parent = humanoidRootPart
+	
+	bodyGyro = Instance.new("BodyGyro")
+	bodyGyro.MaxTorque = Vector3.new(math.huge, math.huge, math.huge)
+	bodyGyro.P = 10000
+	bodyGyro.D = 500
+	bodyGyro.Parent = humanoidRootPart
+	
+	local flyConnection
+	flyConnection = RunService.RenderStepped:Connect(function()
+		if not flying or not bodyVelocity or not bodyGyro or not humanoidRootPart.Parent then
+			if flyConnection then flyConnection:Disconnect() end
+			if bodyVelocity then bodyVelocity:Destroy() end
+			if bodyGyro then bodyGyro:Destroy() end
+			return
+		end
+		
+		-- Bind BodyGyro to camera rotation
+		bodyGyro.CFrame = camera.CFrame
+		
+		-- Calculate movement direction based on keys pressed
+		local moveDir = Vector3.new(0, 0, 0)
+		
+		if keysPressed.forward then
+			moveDir = moveDir + camera.CFrame.LookVector
+		end
+		if keysPressed.back then
+			moveDir = moveDir - camera.CFrame.LookVector
+		end
+		if keysPressed.right then
+			moveDir = moveDir + camera.CFrame.RightVector
+		end
+		if keysPressed.left then
+			moveDir = moveDir - camera.CFrame.RightVector
+		end
+		if keysPressed.up then
+			moveDir = moveDir + Vector3.new(0, 1, 0)
+		end
+		if keysPressed.down then
+			moveDir = moveDir - Vector3.new(0, 1, 0)
+		end
+		
+		-- Normalize and apply speed
+		if moveDir.Magnitude > 0 then
+			bodyVelocity.Velocity = moveDir.Unit * (flySpeed / 5)
+		else
+			bodyVelocity.Velocity = Vector3.new(0, 0, 0)
+		end
+	end)
+end
+
+local function stopFlying()
+	flying = false
+	if bodyVelocity then bodyVelocity:Destroy() end
+	if bodyGyro then bodyGyro:Destroy() end
+	
+	local character = player.Character
+	if character then
+		local humanoid = character:FindFirstChild("Humanoid")
+		if humanoid then
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Climbing, true)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Running, true)
+			humanoid:SetStateEnabled(Enum.HumanoidStateType.Jumping, true)
+		end
+	end
+	
+	keysPressed = {forward = false, back = false, left = false, right = false, up = false, down = false}
+end
+
+local function startNoclip()
+	noclipping = true
+	local character = player.Character
+	if not character then return end
+	
+	local noclipConnection
+	noclipConnection = RunService.Stepped:Connect(function()
+		if not noclipping then
+			noclipConnection:Disconnect()
+			return
+		end
+		
+		if not character or not character.Parent then
+			noclipConnection:Disconnect()
+			return
+		end
+		
+		for _, part in pairs(character:GetDescendants()) do
+			if part:IsA("BasePart") then
+				part.CanCollide = false
+			end
+		end
+	end)
+end
+
+local function stopNoclip()
+	noclipping = false
+	local character = player.Character
+	if not character then return end
+	
+	for _, part in pairs(character:GetDescendants()) do
+		if part:IsA("BasePart") then
+			part.CanCollide = true
+		end
+	end
+end
+
+-- BUTTON CLICK HANDLERS
+flyToggle.MouseButton1Click:Connect(function()
+	flyEnabled = not flyEnabled
+	
+	if flyEnabled then
+		flyToggle.BackgroundColor3 = Color3.fromRGB(0, 200, 255)
+		flyToggle.Text = "ON"
+		task.spawn(startFlying)
+	else
+		flyToggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		flyToggle.Text = "OFF"
+		stopFlying()
+	end
+	
+	updateStatus()
+end)
+
+noclipToggle.MouseButton1Click:Connect(function()
+	noclipEnabled = not noclipEnabled
+	
+	if noclipEnabled then
+		noclipToggle.BackgroundColor3 = Color3.fromRGB(168, 85, 247)
+		noclipToggle.Text = "ON"
+		task.spawn(startNoclip)
+	else
+		noclipToggle.BackgroundColor3 = Color3.fromRGB(40, 40, 40)
+		noclipToggle.Text = "OFF"
+		stopNoclip()
+	end
+	
+	updateStatus()
+end)
+
+-- MOVEMENT BUTTON HANDLERS
+forwardBtn.MouseButton1Down:Connect(function()
+	keysPressed.forward = true
+end)
+forwardBtn.MouseButton1Up:Connect(function()
+	keysPressed.forward = false
+end)
+
+backBtn.MouseButton1Down:Connect(function()
+	keysPressed.back = true
+end)
+backBtn.MouseButton1Up:Connect(function()
+	keysPressed.back = false
+end)
+
+leftBtn.MouseButton1Down:Connect(function()
+	keysPressed.left = true
+end)
+leftBtn.MouseButton1Up:Connect(function()
+	keysPressed.left = false
+end)
+
+rightBtn.MouseButton1Down:Connect(function()
+	keysPressed.right = true
+end)
+rightBtn.MouseButton1Up:Connect(function()
+	keysPressed.right = false
+end)
+
+upBtn.MouseButton1Down:Connect(function()
+	keysPressed.up = true
+end)
+upBtn.MouseButton1Up:Connect(function()
+	keysPressed.up = false
+end)
+
+downBtn.MouseButton1Down:Connect(function()
+	keysPressed.down = true
+end)
+downBtn.MouseButton1Up:Connect(function()
+	keysPressed.down = false
+end)
+
+-- CLOSE BUTTON
+closeBtn.MouseButton1Click:Connect(function()
+	stopFlying()
+	stopNoclip()
+	screenGui:Destroy()
+end)
+
+print("✅ Mobile Fly & Noclip GUI Loaded! Ready for Delta executor.")
